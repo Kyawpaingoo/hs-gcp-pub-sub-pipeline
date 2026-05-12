@@ -1,0 +1,126 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  PROJECT_ID: feedback-topic
+  REGION: asia-southeast1
+  REGISTRY: asia-southeast1-docker.pkg.dev
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      function1: ${{ steps.filter.outputs.function1 }}
+      function2: ${{ steps.filter.outputs.function2 }}
+      function3: ${{ steps.filter.outputs.function3 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect changed functions
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            function1:
+              - 'function-1/**'
+            function2:
+              - 'function-2/**'
+            function3:
+              - 'function-3/**'
+
+  deploy-function-1:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.function1 == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
+
+      - name: Build and push image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/ingest-feedback:${{ github.sha }} ./function-1
+          docker push ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/ingest-feedback:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ingest-feedback \
+            --image=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/ingest-feedback:${{ github.sha }} \
+            --region=${{ env.REGION }} \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=8080 \
+            --project=${{ env.PROJECT_ID }}
+
+  deploy-function-2:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.function2 == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
+
+      - name: Build and push image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-positive:${{ github.sha }} ./function-2
+          docker push ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-positive:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy analysis-positive \
+            --image=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-positive:${{ github.sha }} \
+            --region=${{ env.REGION }} \
+            --platform=managed \
+            --no-allow-unauthenticated \
+            --port=8080 \
+            --project=${{ env.PROJECT_ID }}
+
+  deploy-function-3:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.function3 == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
+
+      - name: Build and push image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-negative:${{ github.sha }} ./function-3
+          docker push ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-negative:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy analysis-negative \
+            --image=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/feedback/analysis-negative:${{ github.sha }} \
+            --region=${{ env.REGION }} \
+            --platform=managed \
+            --no-allow-unauthenticated \
+            --port=8080 \
+            --project=${{ env.PROJECT_ID }}
