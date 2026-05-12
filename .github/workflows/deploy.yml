@@ -37,7 +37,7 @@ jobs:
 
   deploy-function-1:
     needs: detect-changes
-    if: needs.detect-changes.outputs.function1 == 'true'
+    if: needs.detect-changes.outputs.function1 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,7 +72,7 @@ jobs:
 
   deploy-function-2:
     needs: detect-changes
-    if: needs.detect-changes.outputs.function2 == 'true'
+    if: needs.detect-changes.outputs.function2 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,7 +129,6 @@ jobs:
           PROJECT_NUMBER=${{ steps.project.outputs.number }}
           PUBSUB_SA="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
 
-          # Create subscription if not exists, update if it does
           if gcloud pubsub subscriptions describe feedback-positive --project=${{ env.PROJECT_ID }} > /dev/null 2>&1; then
             gcloud pubsub subscriptions modify-push-config feedback-positive \
               --push-endpoint="${SERVICE_URL}" \
@@ -147,7 +146,7 @@ jobs:
 
   deploy-function-3:
     needs: detect-changes
-    if: needs.detect-changes.outputs.function3 == 'true'
+    if: needs.detect-changes.outputs.function3 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
