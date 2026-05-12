@@ -36,6 +36,9 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.function1 == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # ← required for Workload Identity
 
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +46,8 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
@@ -67,6 +71,9 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.function2 == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # ← required for Workload Identity
 
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +81,8 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
@@ -98,6 +106,9 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.function3 == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # ← required for Workload Identity
 
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +116,8 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
