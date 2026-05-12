@@ -12,32 +12,7 @@ env:
   REGISTRY: asia-southeast1-docker.pkg.dev
 
 jobs:
-  detect-changes:
-    runs-on: ubuntu-latest
-    outputs:
-      function1: ${{ steps.filter.outputs.function1 }}
-      function2: ${{ steps.filter.outputs.function2 }}
-      function3: ${{ steps.filter.outputs.function3 }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - name: Detect changed functions
-        uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            function1:
-              - 'function-1/**'
-            function2:
-              - 'function-2/**'
-            function3:
-              - 'function-3/**'
-
   deploy-function-1:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.function1 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,8 +46,6 @@ jobs:
             --project=${{ env.PROJECT_ID }}
 
   deploy-function-2:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.function2 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -145,8 +118,6 @@ jobs:
           fi
 
   deploy-function-3:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.function3 == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
