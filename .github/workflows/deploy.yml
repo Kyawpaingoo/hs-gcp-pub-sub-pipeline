@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 env:
   PROJECT_ID: feedback-topic
@@ -19,6 +20,8 @@ jobs:
       function3: ${{ steps.filter.outputs.function3 }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Detect changed functions
         uses: dorny/paths-filter@v3
@@ -38,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write       # ← required for Workload Identity
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write       # ← required for Workload Identity
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -102,13 +105,53 @@ jobs:
             --port=8080 \
             --project=${{ env.PROJECT_ID }}
 
+      - name: Get Project Number
+        id: project
+        run: |
+          PROJECT_NUMBER=$(gcloud projects describe ${{ env.PROJECT_ID }} --format='value(projectNumber)')
+          echo "number=$PROJECT_NUMBER" >> $GITHUB_OUTPUT
+
+      - name: Bind Pub/Sub invoker IAM
+        run: |
+          gcloud run services add-iam-policy-binding analysis-positive \
+            --region=${{ env.REGION }} \
+            --member="serviceAccount:service-${{ steps.project.outputs.number }}@gcp-sa-pubsub.iam.gserviceaccount.com" \
+            --role="roles/run.invoker" \
+            --project=${{ env.PROJECT_ID }}
+
+      - name: Create or update Pub/Sub push subscription
+        run: |
+          SERVICE_URL=$(gcloud run services describe analysis-positive \
+            --region=${{ env.REGION }} \
+            --project=${{ env.PROJECT_ID }} \
+            --format='value(status.url)')
+
+          PROJECT_NUMBER=${{ steps.project.outputs.number }}
+          PUBSUB_SA="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+          # Create subscription if not exists, update if it does
+          if gcloud pubsub subscriptions describe feedback-positive --project=${{ env.PROJECT_ID }} > /dev/null 2>&1; then
+            gcloud pubsub subscriptions modify-push-config feedback-positive \
+              --push-endpoint="${SERVICE_URL}" \
+              --push-auth-service-account="${PUBSUB_SA}" \
+              --project=${{ env.PROJECT_ID }}
+            echo "Updated existing subscription feedback-positive"
+          else
+            gcloud pubsub subscriptions create feedback-positive \
+              --topic=feedback-topic \
+              --push-endpoint="${SERVICE_URL}" \
+              --push-auth-service-account="${PUBSUB_SA}" \
+              --project=${{ env.PROJECT_ID }}
+            echo "Created new subscription feedback-positive"
+          fi
+
   deploy-function-3:
     needs: detect-changes
     if: needs.detect-changes.outputs.function3 == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write       # ← required for Workload Identity
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -136,3 +179,42 @@ jobs:
             --no-allow-unauthenticated \
             --port=8080 \
             --project=${{ env.PROJECT_ID }}
+
+      - name: Get Project Number
+        id: project
+        run: |
+          PROJECT_NUMBER=$(gcloud projects describe ${{ env.PROJECT_ID }} --format='value(projectNumber)')
+          echo "number=$PROJECT_NUMBER" >> $GITHUB_OUTPUT
+
+      - name: Bind Pub/Sub invoker IAM
+        run: |
+          gcloud run services add-iam-policy-binding analysis-negative \
+            --region=${{ env.REGION }} \
+            --member="serviceAccount:service-${{ steps.project.outputs.number }}@gcp-sa-pubsub.iam.gserviceaccount.com" \
+            --role="roles/run.invoker" \
+            --project=${{ env.PROJECT_ID }}
+
+      - name: Create or update Pub/Sub push subscription
+        run: |
+          SERVICE_URL=$(gcloud run services describe analysis-negative \
+            --region=${{ env.REGION }} \
+            --project=${{ env.PROJECT_ID }} \
+            --format='value(status.url)')
+
+          PROJECT_NUMBER=${{ steps.project.outputs.number }}
+          PUBSUB_SA="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+          if gcloud pubsub subscriptions describe feedback-negative --project=${{ env.PROJECT_ID }} > /dev/null 2>&1; then
+            gcloud pubsub subscriptions modify-push-config feedback-negative \
+              --push-endpoint="${SERVICE_URL}" \
+              --push-auth-service-account="${PUBSUB_SA}" \
+              --project=${{ env.PROJECT_ID }}
+            echo "Updated existing subscription feedback-negative"
+          else
+            gcloud pubsub subscriptions create feedback-negative \
+              --topic=feedback-topic \
+              --push-endpoint="${SERVICE_URL}" \
+              --push-auth-service-account="${PUBSUB_SA}" \
+              --project=${{ env.PROJECT_ID }}
+            echo "Created new subscription feedback-negative"
+          fi
